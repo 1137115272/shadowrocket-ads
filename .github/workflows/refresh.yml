@@ -1,0 +1,39 @@
+name: Refresh module
+on:
+  schedule:
+    - cron: '23 1,7,13,19 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [build.py, reviewed.json, test_build.py, .github/workflows/refresh.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-module
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Filter public lists and test result
+        run: |
+          python3 -B build.py
+          python3 -B -m unittest -q
+      - name: Publish only a changed module
+        run: |
+          git add -- ads.sgmodule
+          if git diff --cached --quiet; then
+            echo "No rule changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh filtered ad rules"
+          git push origin HEAD:main
